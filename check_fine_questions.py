@@ -12,6 +12,25 @@ BAN_OPT = re.compile(r'以上都对|以上都不|都不对|视频|均正确|均�
 TYPES = {'rule', 'diff', 'calc', 'xiang', 'step'}
 
 
+def check_case(x):
+    """Every named case must supply a full chart; rules with a few branches are not cases."""
+    errors = []
+    gs, zs = '甲乙丙丁戊己庚辛壬癸', '子丑寅卯辰巳午未申酉戌亥'
+    c = x.get('case')
+    if c:
+        pillars = c.get('pillars', [])
+        if c.get('sex') not in ('乾造', '坤造') or len(pillars) != 4:
+            errors.append('案例须注明乾坤并提供年、月、日、时四柱')
+        elif any(not re.fullmatch('[%s][%s]' % (gs, zs), p) or gs.index(p[0]) % 2 != zs.index(p[1]) % 2 for p in pillars):
+            errors.append('案例四柱含无效干支')
+    elif re.search('[乾坤]造', x.get('q', '')):
+        pairs = re.findall('[%s][%s]' % (gs, zs), x['q'])
+        rows = re.search('[%s]{4}[／/][%s]{4}' % (gs, zs), x['q'])
+        if len(pairs) < 4 and not rows:
+            errors.append('案例题面缺少完整四柱')
+    return errors
+
+
 def headings(md):
     hs = []
     for m in re.finditer(r'^#{1,4}\s*(.+)$', md, re.M):
@@ -53,6 +72,7 @@ def check(fp):
     seen = set()
     for i, x in enumerate(qs):
         tag = '#%d %s' % (i + 1, str(x.get('q', ''))[:18])
+        errs.extend(tag + ' ' + e for e in check_case(x))
         for k in ('t', 'q', 'a', 'w', 'e', 'sec'):
             if k not in x:
                 errs.append('%s 缺字段 %s' % (tag, k))

@@ -2049,12 +2049,33 @@ function stSeenMark(n, q, good) {
   m[k] = [Math.round(Date.now() / 1000), good ? 1 : 0, (o[2] || 0) + 1];
   save('mp_course_st_seen', m);
 }
+/* Keep original stems for progress keys; only the presentation expands compact charts. */
+function stCaseHtml(c) {
+  return '<span class="st-case" role="group" aria-label="' + esc(c.sex + '四柱') + '">' +
+    c.pillars.map(function (p, i) { return '<span class="st-case-col"><span class="muted">' + ['年柱', '月柱', '日柱', '时柱'][i] + '</span><strong>' + esc(p) + '</strong></span>'; }).join('') + '</span>';
+}
+function stQuestionHtml(q) {
+  var text = q.q, out = '', last = 0;
+  // Only explicit 乾/坤造 starts a chart; four rule examples alone are not a case.
+  var pattern = /([乾坤]造)[：:「“\s]*((?:年柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*月柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*日柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*时柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])|(?:[甲乙丙丁戊己庚辛壬癸]{4}[／/][子丑寅卯辰巳午未申酉戌亥]{4})|(?:[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*){4})/g;
+  var m;
+  while ((m = pattern.exec(text))) {
+    var raw = m[2], pillars;
+    if (/[／/]/.test(raw)) {
+      var rows = raw.split(/[／/]/); pillars = rows[0].split('').map(function (g, i) { return g + rows[1][i]; });
+    } else pillars = raw.match(/[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]/g);
+    out += esc(text.slice(last, m.index)) + esc(m[1]) + stCaseHtml({ sex: m[1], pillars: pillars });
+    last = pattern.lastIndex;
+  }
+  out += esc(text.slice(last));
+  return (q.case ? esc(q.case.sex) + stCaseHtml(q.case) : '') + out;
+}
 function stShuffleOpts(q) {
   var idx = [0, 1, 2, 3];
   for (var j = idx.length - 1; j > 0; j--) {
     var r = Math.floor(Math.random() * (j + 1)), t = idx[j]; idx[j] = idx[r]; idx[r] = t;
   }
-  return { q: q.q, opts: idx.map(function (i) { return q.opts[i]; }), ans: idx.indexOf(q.ans), exp: q.exp, sec: q.sec, t: q.t, _redo: q._redo };
+  return { q: q.q, case: q.case, opts: idx.map(function (i) { return q.opts[i]; }), ans: idx.indexOf(q.ans), exp: q.exp, sec: q.sec, t: q.t, _redo: q._redo };
 }
 function stOrder(pool, n) {
   var s = stSeenMap();
@@ -2163,7 +2184,7 @@ function wrongRun(box, S) {
     var it = list[i], q = stShuffleOpts(it.q), answered = false;
     box.innerHTML = '<div class="muted" style="margin:0 2px 8px">错题本 · 第 ' + (i + 1) + ' / ' + list.length + ' 题 · 错过 ' + it.c + ' 次' + (it.ok ? ' · 后来答对 ' + it.ok + ' 次' : '') + '</div>' +
       '<div class="muted" style="margin:0 2px 6px;font-size:12px">' + esc(it.ch.title) + '</div>' +
-      '<div class="card"><b style="font-size:15.5px;line-height:1.7">' + esc(q.q) + '</b></div>' +
+      '<div class="card"><b style="font-size:15.5px;line-height:1.7">' + stQuestionHtml(q) + '</b></div>' +
       q.opts.map(function (o, k) { return '<button class="btn stopt" data-k="' + k + '">' + esc(o) + '</button>'; }).join('') + '<div id="stNext"></div>' +
       '<div class="row" id="wPre" style="gap:10px;margin-top:6px"><button class="btn" id="wSkip" style="flex:1">先跳过</button><button class="btn" id="wDrop" style="flex:1">已掌握，移出</button></div>';
     $('#wSkip', box).onclick = function () { i++; draw(); };
@@ -2222,7 +2243,7 @@ function stRun(box, S, n, inline, opt) {
     var rawQ = queue[i], q = inline ? rawQ : stShuffleOpts(rawQ), answered = false;
     var tag = rawQ._redo ? '<span class="pill" style="margin-right:6px">🔁 刚才错过 · 再练一次</span>' : '';
     box.innerHTML = head + '<div class="muted" style="margin:0 2px 8px">' + tag + (inline ? '' : esc(ch.title) + ' · ') + '第 ' + Math.min(i + 1, baseTotal) + ' / ' + baseTotal + ' 题' + (rawQ._redo ? '（回炉）' : '') + '</div>' +
-      '<div class="card"><b style="font-size:15.5px;line-height:1.7">' + esc(q.q) + '</b></div>' +
+      '<div class="card"><b style="font-size:15.5px;line-height:1.7">' + stQuestionHtml(q) + '</b></div>' +
       q.opts.map(function (o, k) { return '<button class="btn stopt" data-k="' + k + '">' + esc(o) + '</button>'; }).join('') +
       '<div id="stNext"></div>';
     $$('.stopt', box).forEach(function (b) {
@@ -2231,7 +2252,7 @@ function stRun(box, S, n, inline, opt) {
         var k = +b.dataset.k, good = k === q.ans;
         if (!rawQ._redo) {
           if (good) ok++;
-          else if (!inline) { redoTotal++; queue.push({ q: rawQ.q, opts: rawQ.opts, ans: rawQ.ans, exp: rawQ.exp, sec: rawQ.sec, t: rawQ.t, _redo: true }); }
+          else if (!inline) { redoTotal++; queue.push({ q: rawQ.q, case: rawQ.case, opts: rawQ.opts, ans: rawQ.ans, exp: rawQ.exp, sec: rawQ.sec, t: rawQ.t, _redo: true }); }
         } else if (good) redoOk++;
         wrongMark(n, rawQ, good, false);
         if (!inline) stSeenMark(n, rawQ, good);

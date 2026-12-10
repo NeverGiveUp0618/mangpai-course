@@ -1048,6 +1048,8 @@ def build_selftest(courses):
                 opts = others[:pos] + [x['a']] + others[pos:]
                 sec = re.sub(r'^#+\s*', '', x['sec']).replace('**', '').strip()
                 out.append({'q': x['q'], 'opts': opts, 'ans': pos, 'exp': x['e'], 'sec': sec, 't': x['t']})
+                if x.get('case'):
+                    out[-1]['case'] = x['case']
             return out
 
         qs = pack(qf, 'end')

@@ -1219,3 +1219,8 @@ li.red .dbox.on{background:#dc2626;border-color:#dc2626}
 .ch-rs-btn.on{background:var(--indigo-soft);border-color:var(--indigo);color:var(--indigo)}
 .ch-rs-box{margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);overflow-x:hidden}
 .ch-rs-box .case-reasoning h2{font-size:15.5px;margin:0 0 8px}
+
+/* Explicit four-pillar charts inside chapter exercises and wrong-book. */
+.st-case{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px 0;padding:10px 6px;border:1px solid var(--line);border-radius:10px;font-weight:400}
+.st-case-col{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.st-case-col>.muted{font-size:12px}.st-case-col>strong{font-size:19px;letter-spacing:2px}
