@@ -1042,6 +1042,8 @@ def build_selftest(courses):
             raw = json.load(io.open(src_path, encoding='utf-8'))
             out = []
             for k, x in enumerate(raw):
+                if x.get('disabled'):
+                    continue
                 rnd = random.Random('%s-%s-%d' % (c['n'], salt, k))
                 others = list(x['w']); rnd.shuffle(others)
                 pos = (k + c['n']) % 4
@@ -1050,6 +1052,8 @@ def build_selftest(courses):
                 out.append({'q': x['q'], 'opts': opts, 'ans': pos, 'exp': x['e'], 'sec': sec, 't': x['t']})
                 if x.get('case'):
                     out[-1]['case'] = x['case']
+                if x.get('displayQ'):
+                    out[-1]['displayQ'] = x['displayQ']
             return out
 
         qs = pack(qf, 'end')

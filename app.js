@@ -2055,7 +2055,7 @@ function stCaseHtml(c) {
     c.pillars.map(function (p, i) { return '<span class="st-case-col"><span class="muted">' + ['年柱', '月柱', '日柱', '时柱'][i] + '</span><strong>' + esc(p) + '</strong></span>'; }).join('') + '</span>';
 }
 function stQuestionHtml(q) {
-  var text = q.q, out = '', last = 0;
+  var text = q.displayQ || q.q, out = '', last = 0;
   // Only explicit 乾/坤造 starts a chart; four rule examples alone are not a case.
   var pattern = /([乾坤]造)[：:「“\s]*((?:年柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*月柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*日柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*时柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])|(?:[甲乙丙丁戊己庚辛壬癸]{4}[／/][子丑寅卯辰巳午未申酉戌亥]{4})|(?:[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*){4})/g;
   var m;
@@ -2075,7 +2075,7 @@ function stShuffleOpts(q) {
   for (var j = idx.length - 1; j > 0; j--) {
     var r = Math.floor(Math.random() * (j + 1)), t = idx[j]; idx[j] = idx[r]; idx[r] = t;
   }
-  return { q: q.q, case: q.case, opts: idx.map(function (i) { return q.opts[i]; }), ans: idx.indexOf(q.ans), exp: q.exp, sec: q.sec, t: q.t, _redo: q._redo };
+  return { q: q.q, case: q.case, displayQ: q.displayQ, opts: idx.map(function (i) { return q.opts[i]; }), ans: idx.indexOf(q.ans), exp: q.exp, sec: q.sec, t: q.t, _redo: q._redo };
 }
 function stOrder(pool, n) {
   var s = stSeenMap();
@@ -2252,7 +2252,7 @@ function stRun(box, S, n, inline, opt) {
         var k = +b.dataset.k, good = k === q.ans;
         if (!rawQ._redo) {
           if (good) ok++;
-          else if (!inline) { redoTotal++; queue.push({ q: rawQ.q, case: rawQ.case, opts: rawQ.opts, ans: rawQ.ans, exp: rawQ.exp, sec: rawQ.sec, t: rawQ.t, _redo: true }); }
+          else if (!inline) { redoTotal++; queue.push({ q: rawQ.q, case: rawQ.case, displayQ: rawQ.displayQ, opts: rawQ.opts, ans: rawQ.ans, exp: rawQ.exp, sec: rawQ.sec, t: rawQ.t, _redo: true }); }
         } else if (good) redoOk++;
         wrongMark(n, rawQ, good, false);
         if (!inline) stSeenMark(n, rawQ, good);
