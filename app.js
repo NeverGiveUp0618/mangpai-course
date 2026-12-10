@@ -158,6 +158,28 @@ var needKt     = function () { return need('data-kt.js', 'DATA_KT'); };
 var stack = [];   // 历史条目，与 history 的 state.i 一一对应
 var pos = 0;      // 当前所在下标
 var cur = { scr: 'home', id: null };
+var scrollPos = {};
+var pendingRestoreScroll = null;
+
+function getScrollTop() {
+  return window.scrollY || window.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || (document.body && document.body.scrollTop) || 0;
+}
+function sameId(a, b) {
+  if (a === b) return true;
+  if (a == null || b == null || typeof a !== 'object' || typeof b !== 'object') return false;
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+}
+function scrScrollKey(scr, id) {
+  if (scr === 'st') return id == null ? 'st:list' : '';
+  if (scr === 'course' || scr === 'qlist' || scr === 'notes' || scr === 'ref' || scr === 'qna' || scr === 'home' || scr === 'search' || scr === 'report') return scr;
+  return '';
+}
+function applyScroll(y) {
+  try { window.scrollTo(0, y || 0); } catch (e) {}
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(function () { try { window.scrollTo(0, y || 0); } catch (e) {} });
+  }
+}
 
 var TITLES = {
   home: '盲派八字', course: '课程', chapter: '', notes: '专题与答疑',
@@ -167,7 +189,11 @@ var TITLES = {
 };
 var ROOTS = { home: 1, course: 1, notes: 1, qlist: 1, ref: 1, qna: 1 };
 
-function _apply(scr, id) {
+function _apply(scr, id, isBack) {
+  var prevKey = scrScrollKey(cur.scr, cur.id);
+  if (prevKey && (cur.scr !== scr || !sameId(cur.id, id))) {
+    scrollPos[prevKey] = getScrollTop();
+  }
   if (cur.scr === 'desk' && scr !== 'desk') closePick();   // 选字浮层是 fixed 的，换屏必须收掉
   cur = { scr: scr, id: id };
   $$('.screen').forEach(function (el) { el.classList.remove('active'); });
@@ -185,9 +211,13 @@ function _apply(scr, id) {
   hideToast();
   var sb = $('#selBtn'); if (sb) sb.classList.remove('on');
 
+  var nextKey = scrScrollKey(scr, id);
+  pendingRestoreScroll = (isBack && nextKey && scrollPos[nextKey] != null) ? { key: nextKey, y: scrollPos[nextKey] } : null;
+
   RENDER[scr] && RENDER[scr](id);
   if (scr !== 'search') save(K.last, { scr: scr, id: id });
-  window.scrollTo(0, 0);
+  if (pendingRestoreScroll) applyScroll(pendingRestoreScroll.y);
+  else window.scrollTo(0, 0);
 }
 
 /* 笔记位置钩子（易术堂共用 notes.js 用）：存笔记时记下「现在在哪一节」，笔记本里点「回到出处」就能回来。
@@ -202,14 +232,19 @@ window.YGN_HOOK = {
 function show(scr, id, find) {
   // find＝{kw,occ}：从搜索结果跳过来时，渲染完要滚到那一处并高亮
   pendingFind = find || null;
-  if (scr === cur.scr && id === cur.id) {
-    if (find) _apply(scr, id);   // 已经在这一屏，也要重新定位
+  if (scr === cur.scr && sameId(cur.id, id)) {
+    if (find) _apply(scr, id, false);   // 已经在这一屏，也要重新定位
     return;
   }
   // 目标已在当前位置之前 → 折叠回去，不要堆重复条目
   for (var k = 0; k <= pos && k < stack.length; k++) {
-    if (stack[k].scr === scr && stack[k].id === id) {
-      if (k < pos) { history.go(k - pos); return; }
+    if (stack[k].scr === scr && sameId(stack[k].id, id)) {
+      if (k < pos) {
+        var prevKey = scrScrollKey(cur.scr, cur.id);
+        if (prevKey) scrollPos[prevKey] = getScrollTop();
+        history.go(k - pos);
+        return;
+      }
       break;
     }
   }
@@ -218,7 +253,7 @@ function show(scr, id, find) {
   stack.push({ scr: scr, id: id });
   pos = stack.length - 1;
   history.pushState({ i: pos }, '', '');
-  _apply(scr, id);
+  _apply(scr, id, false);
 }
 
 window.addEventListener('popstate', function (e) {
@@ -228,8 +263,9 @@ window.addEventListener('popstate', function (e) {
   // ⚠️ 只移动指针，绝不截断 stack——截断会让 forward 找不到原来那屏
   pos = i;
   var t = stack[i] || { scr: 'home', id: null };
-  _apply(t.scr, t.id);
+  _apply(t.scr, t.id, true);
 });
+try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
 
 /* ============================ 视图 ============================ */
 var RENDER = {};
@@ -2038,10 +2074,19 @@ RENDER.st = function (id) {
   needSt().then(function (S) {
     if (id == null) stList(box, S);
     else if (id === 'wrong') wrongRun(box, S);
+    else if (typeof id === 'object' && id.panel && id.n != null) stSecPanel(box, S, +id.n);
     else if (typeof id === 'object' && id.n != null) stRun(box, S, +id.n, false, id);
     else stRun(box, S, +id, false);
   });
 };
+function backToStList(box, S) {
+  if (cur.scr === 'st' && cur.id == null) {
+    stList(box, S);
+    applyScroll(scrollPos['st:list'] || 0);
+  } else {
+    show('st', null);
+  }
+}
 function stAllQs(ch) { return (ch.qs || []).concat(ch.fine || []); }
 function stSeenMap() { return ls('mp_course_st_seen', {}); }
 function stSeenMark(n, q, good) {
@@ -2115,10 +2160,15 @@ function stList(box, S) {
   box.innerHTML = h;
   $$('[data-st]', box).forEach(function (el) { el.onclick = function () { show('st', +el.dataset.st); }; });
   $$('[data-stsec]', box).forEach(function (b) {
-    b.onclick = function (e) { e.stopPropagation(); stSecPanel(box, S, +b.dataset.stsec); };
+    b.onclick = function (e) { e.stopPropagation(); show('st', { n: +b.dataset.stsec, panel: true }); };
   });
   $('#wrongEntry').onclick = function () { show('st', 'wrong'); };
   $('#stReportEntry').onclick = function () { show('report', null); };
+  if (pendingRestoreScroll && pendingRestoreScroll.key === 'st:list') {
+    var restoreY = pendingRestoreScroll.y;
+    pendingRestoreScroll = null;
+    applyScroll(restoreY);
+  }
 }
 function stSecPanel(box, S, n) {
   var ch = S.chapters.filter(function (c) { return c.n === n; })[0]; if (!ch) return;
@@ -2138,11 +2188,11 @@ function stSecPanel(box, S, n) {
       return '<div class="card tap" data-si="' + idx + '"><div class="row spread"><b>' + esc(g.sec) + '</b><span class="muted">' + g.d + '/' + g.n + ' 题 ›</span></div></div>';
     }).join('') +
     '<button class="btn" id="secBack" style="width:100%;margin-top:8px">返回章节列表</button>';
-  $('#secRot', box).onclick = function () { stRun(box, S, n, false, {}); };
-  $('#secAll', box).onclick = function () { stRun(box, S, n, false, { all: true }); };
-  $('#secBack', box).onclick = function () { stList(box, S); };
+  $('#secRot', box).onclick = function () { show('st', { n: n }); };
+  $('#secAll', box).onclick = function () { show('st', { n: n, all: true }); };
+  $('#secBack', box).onclick = function () { backToStList(box, S); };
   $$('[data-si]', box).forEach(function (el) {
-    el.onclick = function () { stRun(box, S, n, false, { sec: secs[+el.dataset.si].sec, all: true }); };
+    el.onclick = function () { show('st', { n: n, sec: secs[+el.dataset.si].sec, all: true }); };
   });
   window.scrollTo(0, 0);
 }
@@ -2168,7 +2218,7 @@ function wrongRun(box, S) {
   var list = wrongList(S);
   if (!list.length) {
     box.innerHTML = '<div class="card" style="text-align:center"><div style="font-size:30px">🎉</div><div style="margin:8px 0">错题本是空的</div><div class="muted">在章节练习里答错的题会自动记到这里，移不移出由你决定</div><button class="btn" id="wBack" style="margin-top:12px;width:100%">回到章节练习</button></div>';
-    $('#wBack', box).onclick = function () { show('st', null); };
+    $('#wBack', box).onclick = function () { backToStList(box, S); };
     return;
   }
   var i = 0, fixed = 0, gone = 0;
@@ -2177,8 +2227,8 @@ function wrongRun(box, S) {
       var left = wrongList(S).length;
       box.innerHTML = '<div class="card" style="text-align:center"><div class="muted">错题本 · 本轮完成</div><div style="font-size:34px;font-weight:700;margin:10px 0">答对 ' + fixed + ' / ' + list.length + '</div><div class="muted">本轮移出 ' + gone + ' 道 · 错题本还剩 ' + left + ' 道</div>' +
         '<div class="row" style="gap:10px;margin-top:12px"><button class="btn" id="wAgain" style="flex:1">' + (left ? '再来一轮' : '返回') + '</button><button class="btn" id="wBack" style="flex:1">回章节练习</button></div></div>';
-      $('#wAgain', box).onclick = function () { if (left) wrongRun(box, S); else show('st', null); };
-      $('#wBack', box).onclick = function () { show('st', null); };
+      $('#wAgain', box).onclick = function () { if (left) wrongRun(box, S); else backToStList(box, S); };
+      $('#wBack', box).onclick = function () { backToStList(box, S); };
       return;
     }
     var it = list[i], q = stShuffleOpts(it.q), answered = false;
@@ -2235,7 +2285,7 @@ function stRun(box, S, n, inline, opt) {
         '<div class="row" style="gap:10px"><button class="btn pri" id="stAgain" style="flex:1">' + (inline ? '再做一遍' : '再来一组') + '</button>' + (inline ? '' : '<button class="btn" id="stBack" style="flex:1">回章节列表</button><button class="btn" id="stCh" style="flex:0 0 auto">读课文</button>') + '</div></div>';
       $('#stAgain', box).onclick = function () { stRun(box, S, n, inline, opt); };
       if (!inline) {
-        $('#stBack', box).onclick = function () { show('st', null); };
+        $('#stBack', box).onclick = function () { backToStList(box, S); };
         $('#stCh', box).onclick = function () { show('chapter', n); };
       }
       return;
