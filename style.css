@@ -1225,6 +1225,15 @@ li.red .dbox.on{background:#dc2626;border-color:#dc2626}
 .st-case-col{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
 .st-case-col>.muted{font-size:12px}.st-case-col>strong{font-size:19px;letter-spacing:2px}
 
-/* 折叠屏与大屏明显放大适配（外屏 1.12x，折叠屏展开内屏 1.22x，保持原布局结构不变） */
-body{zoom:1.12}
-@media(min-width:600px){body{zoom:1.22}}
+/* 折叠屏与大屏温和放大适配（约 +10%–14%，保持原布局结构不变） */
+body{font-size:17.5px;line-height:1.85}
+.top h1,.back{font-size:17.5px}
+.tabbar button span{font-size:12.5px}
+.muted,.card p,.item-sub,.opt,.q-stem,.doc p,.doc li,.lecture p,.lecture li{font-size:16px;line-height:1.85}
+.btn,.chip{font-size:15.5px}
+@media(min-width:600px){
+  body{font-size:18.5px}
+  main,.wrap,.page{max-width:780px}
+  .card p,.item-sub,.opt,.q-stem,.doc p,.doc li,.lecture p,.lecture li{font-size:17px}
+  .tabbar button span{font-size:13px}
+}
