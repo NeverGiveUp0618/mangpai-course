@@ -1,6 +1,6 @@
 /* 网络优先——微信 X5 缓存顽固，保持与其余站一致。 */
-var C = 'mangpai-course-v93-foldable-moderate';
-var CORE = ['./', 'index.html', 'style.css', 'app.js', 'data/data-meta.js', 'data/data-course.js', 'data/data-notes.js', 'data/data-plain.js'];
+var C = 'mangpai-course-v94-vertical-pillars';
+var CORE = ['./', 'index.html', 'style.css', 'app.js', 'style.css?v=94', 'app.js?v=94', 'data/data-meta.js', 'data/data-course.js', 'data/data-notes.js', 'data/data-plain.js'];
 self.addEventListener('install', function (e) {
   self.skipWaiting();
   e.waitUntil(caches.open(C).then(function (c) { return c.addAll(CORE).catch(function () {}); }));

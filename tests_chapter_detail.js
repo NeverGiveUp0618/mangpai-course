@@ -21,6 +21,13 @@ for (const ch of ctx.DATA_ST.chapters) {
       assert(box.querySelector('.st-case'), 'Full chart required: ' + q.q);
       for (const chart of box.querySelectorAll('.st-case')) {
         assert.equal(chart.querySelectorAll('.st-case-col').length, 4);
+        for(const col of chart.querySelectorAll('.st-case-col')) {
+          const stem=col.querySelector('.st-case-gan'),branch=col.querySelector('.st-case-zhi');
+          assert(stem&&branch,'Stem and branch have independent elements');
+          assert(/^[甲乙丙丁戊己庚辛壬癸]$/.test(stem.textContent));
+          assert(/^[子丑寅卯辰巳午未申酉戌亥]$/.test(branch.textContent));
+          assert(stem.compareDocumentPosition(branch)&4,'Stem precedes branch');
+        }
         assert.equal(Array.from(chart.querySelectorAll('.muted')).map(e => e.textContent).join(','), '年柱,月柱,日柱,时柱');
       }
     }
@@ -41,6 +48,17 @@ box.innerHTML = ctx.stQuestionHtml({q:'<img src=x onerror=alert(1)>规则中甲�
 assert.equal(box.querySelector('img'), null); assert.equal(box.querySelector('.st-case'), null);
 box.innerHTML = ctx.stQuestionHtml({q:'乾造「乙乙戊乙／丑酉寅卯」中，问寅丑暗合。'});
 assert.equal(Array.from(box.querySelectorAll('strong')).map(x => x.textContent).join(','),'乙丑,乙酉,戊寅,乙卯');
+box.innerHTML=ctx.stQuestionHtml({q:'乾造丙辛丁丙／午卯卯午与丙辛丁壬／午卯卯子对比。'});
+assert.equal(box.querySelectorAll('.st-case').length,2,'Both contrast charts use vertical pillars');
+box.innerHTML=ctx.stQuestionHtml({q:'<script>alert(1)</script>年柱甲午，月柱庚午，日柱戊午，时柱戊午'});
+assert.equal(box.querySelectorAll('.st-case').length,1);assert(!box.querySelector('script'));
+for(const ch of ctx.DATA_ST.chapters)for(const q of ch.qs.concat(ch.fine))for(const text of q.opts.concat([q.exp||''])){
+ box.innerHTML=ctx.stQuestionHtml({q:text});
+ for(const col of box.querySelectorAll('.st-case-col'))assert.equal(col.querySelectorAll('.st-case-gan,.st-case-zhi').length,2);
+}
+assert.equal((app.match(/stQuestionHtml\(\{q:o\}\)/g)||[]).length,2,'Options in practice and wrong-book use shared layout');
+assert.equal((app.match(/stQuestionHtml\(\{q:q.exp \|\| ''\}\)/g)||[]).length,2,'Explanations use shared layout');
+box.innerHTML=ctx.stQuestionHtml({q:'乾造 甲午 庚午 戊午 戊午，问配置。'});assert.equal(box.querySelectorAll('.st-case-col').length,4,'Whitespace separated pillars');
 const supplements = ctx.DATA_ST.chapters.flatMap(c => c.fine).filter(q => q.case);
 assert.equal(supplements.length, 59);
 for(const q of supplements) {

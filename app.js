@@ -2097,19 +2097,23 @@ function stSeenMark(n, q, good) {
 /* Keep original stems for progress keys; only the presentation expands compact charts. */
 function stCaseHtml(c) {
   return '<span class="st-case" role="group" aria-label="' + esc(c.sex + '四柱') + '">' +
-    c.pillars.map(function (p, i) { return '<span class="st-case-col"><span class="muted">' + ['年柱', '月柱', '日柱', '时柱'][i] + '</span><strong>' + esc(p) + '</strong></span>'; }).join('') + '</span>';
+    c.pillars.map(function (p, i) { return '<span class="st-case-col"><span class="muted">' + ['年柱', '月柱', '日柱', '时柱'][i] + '</span><strong><span class="st-case-gan">' + esc(p.charAt(0)) + '</span><span class="st-case-zhi">' + esc(p.charAt(1)) + '</span></strong></span>'; }).join('') + '</span>';
 }
 function stQuestionHtml(q) {
   var text = q.displayQ || q.q, out = '', last = 0;
-  // Only explicit 乾/坤造 starts a chart; four rule examples alone are not a case.
-  var pattern = /([乾坤]造)[：:「“\s]*((?:年柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*月柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*日柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*时柱[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])|(?:[甲乙丙丁戊己庚辛壬癸]{4}[／/][子丑寅卯辰巳午未申酉戌亥]{4})|(?:[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][、，,\s]*){4})/g;
+  // Explicit charts only; unrelated lists of four example pillars remain prose.
+  var g='甲乙丙丁戊己庚辛壬癸',z='子丑寅卯辰巳午未申酉戌亥';
+  var pair='['+g+']['+z+']',sep='[、，,\\s]*';
+  var labelled=['年柱','月柱','日柱','时柱'].map(function(t){return t+pair;}).join(sep);
+  var rows='['+g+']{4}[／/]['+z+']{4}';
+  var pattern=new RegExp('(?:([乾坤]造)[：:「“\\s]*('+labelled+'|'+rows+'|(?:'+pair+sep+'){4}))|('+rows+'|'+labelled+')','g');
   var m;
   while ((m = pattern.exec(text))) {
-    var raw = m[2], pillars;
+    var raw = m[2] || m[3], sex = m[1] || '', pillars;
     if (/[／/]/.test(raw)) {
       var rows = raw.split(/[／/]/); pillars = rows[0].split('').map(function (g, i) { return g + rows[1][i]; });
     } else pillars = raw.match(/[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]/g);
-    out += esc(text.slice(last, m.index)) + esc(m[1]) + stCaseHtml({ sex: m[1], pillars: pillars });
+    out += esc(text.slice(last, m.index)) + esc(sex) + stCaseHtml({ sex: sex, pillars: pillars });
     last = pattern.lastIndex;
   }
   out += esc(text.slice(last));
@@ -2235,7 +2239,7 @@ function wrongRun(box, S) {
     box.innerHTML = '<div class="muted" style="margin:0 2px 8px">错题本 · 第 ' + (i + 1) + ' / ' + list.length + ' 题 · 错过 ' + it.c + ' 次' + (it.ok ? ' · 后来答对 ' + it.ok + ' 次' : '') + '</div>' +
       '<div class="muted" style="margin:0 2px 6px;font-size:12px">' + esc(it.ch.title) + '</div>' +
       '<div class="card"><b style="font-size:15.5px;line-height:1.7">' + stQuestionHtml(q) + '</b></div>' +
-      q.opts.map(function (o, k) { return '<button class="btn stopt" data-k="' + k + '">' + esc(o) + '</button>'; }).join('') + '<div id="stNext"></div>' +
+      q.opts.map(function (o, k) { return '<button class="btn stopt" data-k="' + k + '">' + stQuestionHtml({q:o}) + '</button>'; }).join('') + '<div id="stNext"></div>' +
       '<div class="row" id="wPre" style="gap:10px;margin-top:6px"><button class="btn" id="wSkip" style="flex:1">先跳过</button><button class="btn" id="wDrop" style="flex:1">已掌握，移出</button></div>';
     $('#wSkip', box).onclick = function () { i++; draw(); };
     $('#wDrop', box).onclick = function () { wrongRemove(it.ch.n, q); gone++; i++; draw(); };
@@ -2249,7 +2253,7 @@ function wrongRun(box, S) {
         stSeenMark(it.ch.n, q, good);
         $$('.stopt', box).forEach(function (x) { x.disabled = true; if (+x.dataset.k === q.ans) x.classList.add('stok'); });
         if (!good) b.classList.add('stno');
-        $('#stNext', box).innerHTML = '<div class="card" style="margin:6px 0"><div style="font-weight:600;color:' + (good ? 'var(--ok)' : 'var(--cinnabar)') + '">' + (good ? '✓ 答对了' : '✗ 答错了') + '</div><div style="margin-top:6px;line-height:1.75;font-size:14px">' + esc(q.exp || '') + (q.sec ? '<span class="muted">〔' + esc(q.sec) + '〕</span>' : '') + '</div></div>' +
+        $('#stNext', box).innerHTML = '<div class="card" style="margin:6px 0"><div style="font-weight:600;color:' + (good ? 'var(--ok)' : 'var(--cinnabar)') + '">' + (good ? '✓ 答对了' : '✗ 答错了') + '</div><div style="margin-top:6px;line-height:1.75;font-size:14px">' + stQuestionHtml({q:q.exp || ''}) + (q.sec ? '<span class="muted">〔' + esc(q.sec) + '〕</span>' : '') + '</div></div>' +
           '<div class="row" style="gap:10px"><button class="btn' + (good ? '' : ' pri') + '" id="stGo" style="flex:1">留在错题本' + (i + 1 >= list.length ? '（看结果）' : ' ›') + '</button><button class="btn' + (good ? ' pri' : '') + '" id="stDrop" style="flex:1">移出错题本</button><button class="btn" id="stRead" style="flex:0 0 auto">回课文</button></div>';
         $('#stGo', box).onclick = function () { i++; draw(); };
         $('#stDrop', box).onclick = function () { wrongRemove(it.ch.n, q); gone++; i++; draw(); };
@@ -2294,7 +2298,7 @@ function stRun(box, S, n, inline, opt) {
     var tag = rawQ._redo ? '<span class="pill" style="margin-right:6px">🔁 刚才错过 · 再练一次</span>' : '';
     box.innerHTML = head + '<div class="muted" style="margin:0 2px 8px">' + tag + (inline ? '' : esc(ch.title) + ' · ') + '第 ' + Math.min(i + 1, baseTotal) + ' / ' + baseTotal + ' 题' + (rawQ._redo ? '（回炉）' : '') + '</div>' +
       '<div class="card"><b style="font-size:15.5px;line-height:1.7">' + stQuestionHtml(q) + '</b></div>' +
-      q.opts.map(function (o, k) { return '<button class="btn stopt" data-k="' + k + '">' + esc(o) + '</button>'; }).join('') +
+      q.opts.map(function (o, k) { return '<button class="btn stopt" data-k="' + k + '">' + stQuestionHtml({q:o}) + '</button>'; }).join('') +
       '<div id="stNext"></div>';
     $$('.stopt', box).forEach(function (b) {
       b.onclick = function () {
@@ -2308,7 +2312,7 @@ function stRun(box, S, n, inline, opt) {
         if (!inline) stSeenMark(n, rawQ, good);
         $$('.stopt', box).forEach(function (x) { x.disabled = true; if (+x.dataset.k === q.ans) x.classList.add('stok'); });
         if (!good) b.classList.add('stno');
-        $('#stNext', box).innerHTML = '<div class="card" style="margin:6px 0"><div style="font-weight:600;color:' + (good ? 'var(--ok)' : 'var(--cinnabar)') + '">' + (good ? '✓ 答对了' : '✗ 答错了，绿色是正确答案') + '</div><div style="margin-top:6px;line-height:1.75;font-size:14px">' + esc(q.exp || '') + (q.sec ? '<span class="muted">〔' + esc(q.sec) + '〕</span>' : '') + '</div></div><button class="btn pri" id="stGo" style="width:100%;margin-top:6px">' + (i + 1 >= queue.length ? '看成绩' : '下一题 ›') + '</button>';
+        $('#stNext', box).innerHTML = '<div class="card" style="margin:6px 0"><div style="font-weight:600;color:' + (good ? 'var(--ok)' : 'var(--cinnabar)') + '">' + (good ? '✓ 答对了' : '✗ 答错了，绿色是正确答案') + '</div><div style="margin-top:6px;line-height:1.75;font-size:14px">' + stQuestionHtml({q:q.exp || ''}) + (q.sec ? '<span class="muted">〔' + esc(q.sec) + '〕</span>' : '') + '</div></div><button class="btn pri" id="stGo" style="width:100%;margin-top:6px">' + (i + 1 >= queue.length ? '看成绩' : '下一题 ›') + '</button>';
         $('#stGo', box).onclick = function () { i++; draw(); };
       };
     });
